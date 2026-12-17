@@ -201,6 +201,19 @@ cart_load_err_t cart_load_n64_rom_and_save (
 }
 
 /**
+ * @brief Fill a disk's flashcart parameters from its disk information.
+ * 
+ * @param disk_parameters Pointer to the parameters to fill.
+ * @param disk_info Pointer to the disk information.
+ */
+static void set_disk_parameters (flashcart_disk_parameters_t *disk_parameters, disk_info_t *disk_info) {
+    disk_parameters->development_drive = (disk_info->region == DISK_REGION_DEVELOPMENT);
+    disk_parameters->disk_type = disk_info->disk_type;
+    memcpy(disk_parameters->bad_system_area_lbas, disk_info->bad_system_area_lbas, sizeof(disk_parameters->bad_system_area_lbas));
+    memcpy(disk_parameters->defect_tracks, disk_info->defect_tracks, sizeof(disk_parameters->defect_tracks));
+}
+
+/**
  * @brief Load the 64DD IPL and disk.
  * 
  * @param menu Pointer to the menu structure.
@@ -223,10 +236,7 @@ cart_load_err_t cart_load_64dd_ipl_and_disks (menu_t *menu, flashcart_progress_c
     path_t *path = path_init(menu->storage_prefix, DDIPL_LOCATION);
     flashcart_disk_parameters_t disk_parameters;
 
-    disk_parameters.development_drive = (menu->load.disk_slots.primary.disk_info.region == DISK_REGION_DEVELOPMENT);
-    disk_parameters.disk_type = menu->load.disk_slots.primary.disk_info.disk_type;
-    memcpy(disk_parameters.bad_system_area_lbas, menu->load.disk_slots.primary.disk_info.bad_system_area_lbas, sizeof(disk_parameters.bad_system_area_lbas));
-    memcpy(disk_parameters.defect_tracks, menu->load.disk_slots.primary.disk_info.defect_tracks, sizeof(disk_parameters.defect_tracks));
+    set_disk_parameters(&disk_parameters, &menu->load.disk_slots.primary.disk_info);
 
     switch (menu->load.disk_slots.primary.disk_info.region) {
         case DISK_REGION_DEVELOPMENT:
@@ -255,14 +265,18 @@ cart_load_err_t cart_load_64dd_ipl_and_disks (menu_t *menu, flashcart_progress_c
 
     int swap_disk_count = 0;
     char *swap_disk_paths[3];
+    flashcart_disk_parameters_t swap_disk_parameters[3];
     for (int i = 0; i < 3; i++) {
         if (menu->load.disk_slots.swap_slot[i].disk_path) {
-            swap_disk_paths[swap_disk_count++] = path_get(menu->load.disk_slots.swap_slot[i].disk_path);
+            // The swap disk's own disk info, read when it was picked (load_disk.c)
+            swap_disk_paths[swap_disk_count] = path_get(menu->load.disk_slots.swap_slot[i].disk_path);
+            set_disk_parameters(&swap_disk_parameters[swap_disk_count], &menu->load.disk_slots.swap_slot[i].disk_info);
+            swap_disk_count++;
         }
     }
 
     if (swap_disk_count > 0) {
-        menu->flashcart_err = flashcart_load_64dd_disks(path_get(menu->load.disk_slots.primary.disk_path), &disk_parameters, swap_disk_paths, swap_disk_count);
+        menu->flashcart_err = flashcart_load_64dd_disks(path_get(menu->load.disk_slots.primary.disk_path), &disk_parameters, swap_disk_paths, swap_disk_parameters, swap_disk_count);
     } else {
         menu->flashcart_err = flashcart_load_64dd_disk(path_get(menu->load.disk_slots.primary.disk_path), &disk_parameters);
     }

@@ -46,6 +46,7 @@ Files are made available:
 
 - **Bug Fixes**
 	- Avoid Flashcart Info crash without a flashcart.
+	- SC64: 64DD swap disks are now mapped with their own disk type and defect tracks. They were mapped with the primary disk's, which put most blocks of a different disk in the wrong place for both reads and writes.
 
 - **Documentation**
 	- The website now contains documention for each version of the menu, rather than just the latest.
